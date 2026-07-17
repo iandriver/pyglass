@@ -22,9 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, label: linux-x86_64, archs: x86_64, march: "-mavx2 -mfma -mf16c" }
-          - { os: macos-14,      label: macos-arm64,   archs: arm64,  march: "" }
-          - { os: macos-13,      label: macos-x86_64,  archs: x86_64, march: "-mavx2 -mfma -mf16c" }
+          - { os: ubuntu-latest, label: linux-x86_64, archs: x86_64, march: "-mavx2 -mfma -mf16c", deploy: "" }
+          - { os: macos-14,      label: macos-arm64,   archs: arm64,  march: "",                    deploy: "14.0" }
+          - { os: macos-13,      label: macos-x86_64,  archs: x86_64, march: "-mavx2 -mfma -mf16c", deploy: "13.0" }
     steps:
       - uses: actions/checkout@v4
       - name: Build wheels
@@ -34,7 +34,9 @@ jobs:
           # Fixed AVX2 baseline on x86 (portable); empty on arm64 (NEON default).
           # Quoted because cibuildwheel splits CIBW_ENVIRONMENT on spaces into
           # KEY=VALUE pairs — the multi-flag value must stay one token.
-          CIBW_ENVIRONMENT: GLASS_MARCH="${{ matrix.march }}"
+          # MACOSX_DEPLOYMENT_TARGET matches each runner's Homebrew libomp bottle
+          # (arm64→14, x86_64→13) so delocate can bundle it; empty/ignored on Linux.
+          CIBW_ENVIRONMENT: GLASS_MARCH="${{ matrix.march }}" MACOSX_DEPLOYMENT_TARGET=${{ matrix.deploy }}
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.label }}
