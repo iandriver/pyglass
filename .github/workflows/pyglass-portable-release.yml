@@ -32,7 +32,9 @@ jobs:
         env:
           CIBW_ARCHS: ${{ matrix.archs }}
           # Fixed AVX2 baseline on x86 (portable); empty on arm64 (NEON default).
-          CIBW_ENVIRONMENT: GLASS_MARCH=${{ matrix.march }}
+          # Quoted because cibuildwheel splits CIBW_ENVIRONMENT on spaces into
+          # KEY=VALUE pairs — the multi-flag value must stay one token.
+          CIBW_ENVIRONMENT: GLASS_MARCH="${{ matrix.march }}"
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.label }}
