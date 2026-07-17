@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel", "numpy", "pybind11"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyglass-portable"
+version = "2.1.0"
+description = "Portable wheels of pyglass (zilliztech) — a fast HNSW/NSG graph ANN library that builds and runs on macOS (Apple Silicon and Intel) and non-AVX-512 x86 (AMD, older Intel). Imported as `glass`."
+readme = "README_portable.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Zihao Wang" }]
+maintainers = [{ name = "Ian Driver" }]
+keywords = ["nearest-neighbors", "ann", "hnsw", "nsg", "vector-search", "pyglass", "similarity-search"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: C++",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["numpy"]
+
+[project.urls]
+Homepage = "https://github.com/iandriver/pyglass"
+Upstream = "https://github.com/zilliztech/pyglass"
+Issues = "https://github.com/iandriver/pyglass/issues"
+
+# Wheels are built with cibuildwheel (see .github/workflows/release.yml).
+[tool.cibuildwheel]
+build = "cp39-* cp310-* cp311-* cp312-* cp313-*"
+skip = "*-musllinux* *_i686 pp*"
+build-frontend = "build"
+test-command = 'python -c "import glass, numpy as np; g=glass.Index(\"HNSW\",\"L2\",\"FP32\",32,200).build(np.random.rand(2000,32).astype(\"float32\")); print(\"glass OK\")"'
+
+# GLASS_MARCH (the portable x86 AVX2 baseline for redistributable wheels — without
+# it the build uses -march=native and bakes in the CI runner's ISA) is set per-job
+# in the release workflow, so it applies to x86 targets only and not arm64/NEON.
+[tool.cibuildwheel.linux]
+# manylinux_2_28 has a new-enough toolchain for C++20.
+manylinux-x86_64-image = "manylinux_2_28"
+
+[tool.cibuildwheel.macos]
+# libomp for OpenMP (build_extension.py picks it up from Homebrew).
+before-all = "brew install libomp"

@@ -1,0 +1,68 @@
+name: pyglass-portable release
+
+# Builds portable wheels (AVX2 on x86, NEON on macOS arm64) with cibuildwheel and
+# publishes them to PyPI as `pyglass-portable` on a `portable-v*` tag, via Trusted
+# Publishing (no stored token). A distinct tag prefix keeps this separate from
+# upstream's `release.yml` (which publishes `glassppy` on `v*.*.*`).
+# workflow_dispatch runs the build only (no publish) as a dry run.
+
+on:
+  push:
+    tags: ["portable-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    name: wheels ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, label: linux-x86_64, archs: x86_64, march: "-mavx2 -mfma -mf16c" }
+          - { os: macos-14,      label: macos-arm64,   archs: arm64,  march: "" }
+          - { os: macos-13,      label: macos-x86_64,  archs: x86_64, march: "-mavx2 -mfma -mf16c" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build wheels
+        uses: pypa/cibuildwheel@v2.21
+        env:
+          CIBW_ARCHS: ${{ matrix.archs }}
+          # Fixed AVX2 baseline on x86 (portable); empty on arm64 (NEON default).
+          CIBW_ENVIRONMENT: GLASS_MARCH=${{ matrix.march }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.label }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  sdist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build sdist
+        run: pipx run build --sdist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+
+  publish:
+    name: Publish to PyPI
+    needs: [wheels, sdist]
+    if: startsWith(github.ref, 'refs/tags/portable-v')
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # PyPI Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
