@@ -13,7 +13,9 @@ baseline so it installs and runs on those machines too. **The import name stays
 uv pip install pyglass-portable      # or: pip install pyglass-portable
 ```
 
-Wheels: Linux x86_64 (AVX2), macOS arm64 (NEON) and x86_64 (AVX2); Python 3.9+.
+Prebuilt wheels: Linux x86_64 (AVX2) and macOS arm64 (NEON), Python 3.9+. Intel
+Macs and ARM Linux build from the sdist — `pip install` compiles it portably (it
+needs a C++20 compiler; on macOS, `brew install libomp`).
 
 ```python
 import numpy as np, glass

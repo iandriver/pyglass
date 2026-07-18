@@ -25,8 +25,8 @@ separate from upstream's `release.yml` (which publishes `glassppy` on `v*.*.*`).
    git tag portable-v2.1.0
    git push origin portable-v2.1.0
    ```
-   Builds Linux x86_64 (AVX2) + macOS arm64 (NEON) + macOS x86_64 (AVX2) wheels and
-   the sdist, then publishes them.
+   Builds Linux x86_64 (AVX2) + macOS arm64 (NEON) wheels and the sdist, then
+   publishes them.
 
 Installs with `uv pip install pyglass-portable` once published; imports as `glass`.
 
@@ -40,7 +40,9 @@ Installs with `uv pip install pyglass-portable` once published; imports as `glas
 ## Notes
 
 - Wheels are per-CPython version (cp39–cp313) since the pybind11 module isn't abi3.
-- Linux **aarch64** isn't built yet — add an emulated (QEMU) or native-arm runner
-  job to cover Graviton / ARM Linux.
+- Only Linux x86_64 and macOS arm64 wheels are built. **Intel macOS** (GitHub's
+  macos-13 runners are effectively unallocatable) and **Linux aarch64** are served
+  by the sdist for now; add a QEMU/native-arm job (aarch64) or revisit the Intel
+  runner if coverage is needed.
 - If the upstream portability PR (zilliztech/pyglass#24) merges and upstream ships
   portable `glassppy` wheels, this package can be retired.
