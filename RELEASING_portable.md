@@ -40,9 +40,14 @@ Installs with `uv pip install pyglass-portable` once published; imports as `glas
 ## Notes
 
 - Wheels are per-CPython version (cp39–cp313) since the pybind11 module isn't abi3.
-- Only Linux x86_64 and macOS arm64 wheels are built. **Intel macOS** (GitHub's
-  macos-13 runners are effectively unallocatable) and **Linux aarch64** are served
-  by the sdist for now; add a QEMU/native-arm job (aarch64) or revisit the Intel
-  runner if coverage is needed.
+- Only Linux x86_64 and macOS arm64 wheels are built. **Intel macOS** and
+  **Linux aarch64** are served by the sdist for now; add a QEMU/native-arm job
+  (aarch64) or an x86_64 entry on the Intel runner if coverage is needed.
+- The macOS arm64 wheel is cross-compiled on `macos-15-intel` (arm64 runners were
+  often never assigned), so cibuildwheel can't test it there. It bundles
+  conda-forge's `llvm-openmp` for arm64 (pinned URL + SHA-256 in the workflow),
+  which targets macOS 11+; Homebrew no longer has libomp bottles below macOS 15.
+  Before tagging, download the dry run's `wheels-macos-arm64` artifact and
+  smoke-test it on an Apple Silicon Mac.
 - If the upstream portability PR (zilliztech/pyglass#24) merges and upstream ships
   portable `glassppy` wheels, this package can be retired.

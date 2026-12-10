@@ -60,8 +60,20 @@ def _omp_flags(compiler, system):
     Linux gcc/clang ship libgomp/libomp (-fopenmp just works). Apple clang needs
     Homebrew's libomp; if it isn't present we build single-threaded (the
     ``#pragma omp`` directives are simply ignored) rather than failing the build.
+
+    ``GLASS_LIBOMP_PREFIX`` points at a specific libomp (``include/omp.h`` +
+    ``lib/libomp.dylib``) instead: release wheels use conda-forge's
+    ``llvm-openmp`` for the *target* arch, which supports older macOS than
+    Homebrew's bottles and lets one runner build both arches.
     """
     if system == "Darwin":
+        prefix = os.environ.get("GLASS_LIBOMP_PREFIX")
+        if prefix:
+            return (
+                ["-Xpreprocessor", "-fopenmp", f"-I{prefix}/include"],
+                # conda-forge's libomp has install name @rpath/libomp.dylib.
+                [f"-L{prefix}/lib", "-lomp", f"-Wl,-rpath,{prefix}/lib"],
+            )
         for prefix in ("/opt/homebrew/opt/libomp", "/usr/local/opt/libomp"):
             if os.path.isdir(prefix):
                 return (
@@ -97,6 +109,14 @@ class BuildExt(build_ext):
 
         system = platform.system()
         mach = platform.machine().lower()
+        # Cross-compiling on macOS (e.g. arm64 wheels on an Intel runner):
+        # cibuildwheel sets ARCHFLAGS="-arch <target>"; use the target arch, not
+        # the host's, so an x86 host doesn't add -march=native to an arm64 build.
+        archflags = os.environ.get("ARCHFLAGS", "").split()
+        if system == "Darwin" and "-arch" in archflags:
+            targets = archflags[archflags.index("-arch") + 1:][:1]
+            if targets:
+                mach = targets[0].lower()
 
         opts = ["-Ofast", "-fPIC", "-ftree-vectorize"]
         opts.append(f'-DVERSION_INFO="{self.distribution.get_version()}"')

@@ -23,14 +23,29 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest, label: linux-x86_64, archs: x86_64, march: "-mavx2 -mfma -mf16c", deploy: "" }
-          - { os: macos-15,      label: macos-arm64,   archs: arm64,  march: "",                    deploy: "14.0" }
-          # macos-15 is pinned (not macos-latest): the bundled Homebrew libomp sets the
-          # minimum macOS, so a moving image could silently raise it. macos-14 is retired.
-          # Intel-macOS (x86_64) is intentionally omitted: GitHub's Intel
-          # runners are effectively unavailable, stalling releases. Intel-Mac users
+          # arm64 is cross-compiled on the Intel runner: arm64 runners were
+          # repeatedly never assigned ("capacity constraints"), stalling releases.
+          # OpenMP comes from conda-forge's llvm-openmp for the target arch
+          # (pinned by hash), which supports macOS 11+; Homebrew no longer ships
+          # libomp bottles for macOS < 15. delocate bundles it into the wheel.
+          - { os: macos-15-intel, label: macos-arm64, archs: arm64, march: "", deploy: "11.0",
+              omp_url: "https://conda.anaconda.org/conda-forge/osx-arm64/llvm-openmp-23.1.7-ha11b98b_0.conda",
+              omp_sha256: "dab8d391ac3e5f1fcc4ed03fa6a15a44063a578a0fc8f6c8b914a506e987239b" }
+          # Intel-macOS (x86_64) is intentionally omitted: Intel-Mac users
           # install from the sdist, which compiles portably (brew libomp + AVX2).
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch llvm-openmp for the target arch
+        if: runner.os == 'macOS'
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/omp.conda" "${{ matrix.omp_url }}"
+          echo "${{ matrix.omp_sha256 }}  $RUNNER_TEMP/omp.conda" | shasum -a 256 -c
+          command -v zstd >/dev/null || brew install zstd
+          mkdir -p "$RUNNER_TEMP/omp" && cd "$RUNNER_TEMP/omp"
+          unzip -q ../omp.conda 'pkg-*.tar.zst'
+          zstd -qdc pkg-*.tar.zst | tar -x && rm pkg-*.tar.zst
+          echo "libomp archs: $(lipo -archs lib/libomp.dylib)"
+          echo "OMP_PREFIX=$RUNNER_TEMP/omp" >> "$GITHUB_ENV"
       - name: Build wheels
         uses: pypa/cibuildwheel@v2.21
         env:
@@ -38,9 +53,12 @@ jobs:
           # Fixed AVX2 baseline on x86 (portable); empty on arm64 (NEON default).
           # Quoted because cibuildwheel splits CIBW_ENVIRONMENT on spaces into
           # KEY=VALUE pairs — the multi-flag value must stay one token.
-          # MACOSX_DEPLOYMENT_TARGET matches each runner's Homebrew libomp bottle
-          # (arm64→14, x86_64→13) so delocate can bundle it; empty/ignored on Linux.
-          CIBW_ENVIRONMENT: GLASS_MARCH="${{ matrix.march }}" MACOSX_DEPLOYMENT_TARGET=${{ matrix.deploy }}
+          # MACOSX_DEPLOYMENT_TARGET matches the bundled libomp's minimum macOS
+          # (11.0) so delocate accepts it; GLASS_LIBOMP_PREFIX selects that
+          # libomp (build_extension.py). Both are ignored on Linux.
+          CIBW_ENVIRONMENT: GLASS_MARCH="${{ matrix.march }}" MACOSX_DEPLOYMENT_TARGET=${{ matrix.deploy }} GLASS_LIBOMP_PREFIX=${{ env.OMP_PREFIX }}
+          # The target libomp is fetched above; skip pyproject's `brew install libomp`.
+          CIBW_BEFORE_ALL_MACOS: echo "using GLASS_LIBOMP_PREFIX=$GLASS_LIBOMP_PREFIX"
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.label }}
