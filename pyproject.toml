@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyglass-portable"
-version = "2.1.0"
+version = "2.1.0.post1"
 description = "Portable wheels of pyglass (zilliztech) — a fast HNSW/NSG graph ANN library that builds and runs on macOS (Apple Silicon and Intel) and non-AVX-512 x86 (AMD, older Intel). Imported as `glass`."
 readme = "README_portable.md"
 requires-python = ">=3.9"
