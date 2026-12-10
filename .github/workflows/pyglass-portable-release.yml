@@ -23,8 +23,10 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest, label: linux-x86_64, archs: x86_64, march: "-mavx2 -mfma -mf16c", deploy: "" }
-          - { os: macos-14,      label: macos-arm64,   archs: arm64,  march: "",                    deploy: "14.0" }
-          # Intel-macOS (macos-13, x86_64) is intentionally omitted: GitHub's Intel
+          - { os: macos-15,      label: macos-arm64,   archs: arm64,  march: "",                    deploy: "14.0" }
+          # macos-15 is pinned (not macos-latest): the bundled Homebrew libomp sets the
+          # minimum macOS, so a moving image could silently raise it. macos-14 is retired.
+          # Intel-macOS (x86_64) is intentionally omitted: GitHub's Intel
           # runners are effectively unavailable, stalling releases. Intel-Mac users
           # install from the sdist, which compiles portably (brew libomp + AVX2).
     steps:
